@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D&D 2024 — Зависимости и формулы</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f1a; color: #e0d8c8; font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #1a0a0a, #2d1200);
+    border-bottom: 2px solid #8b2500;
+    padding: 20px 32px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  header h1 { font-size: 1.6rem; color: #e8a020; letter-spacing: 1px; }
+  header span { color: #a06030; font-size: 0.9rem; }
+
+  .layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 70px); }
+
+  /* Sidebar */
+  .sidebar {
+    background: #13131f;
+    border-right: 1px solid #2a2a40;
+    padding: 20px 0;
+    position: sticky; top: 0; height: calc(100vh - 70px); overflow-y: auto;
+  }
+  .sidebar h3 { padding: 8px 20px; color: #8b7060; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; }
+  .sidebar a {
+    display: block; padding: 8px 20px; color: #b0a090; text-decoration: none;
+    font-size: 0.88rem; border-left: 3px solid transparent; transition: all 0.15s;
+  }
+  .sidebar a:hover, .sidebar a.active { color: #e8a020; border-left-color: #e8a020; background: #1e1a10; }
+
+  /* Main content */
+  main { padding: 32px; overflow-y: auto; max-height: calc(100vh - 70px); }
+
+  section { margin-bottom: 48px; }
+  section h2 { font-size: 1.3rem; color: #e8a020; margin-bottom: 20px; padding-bottom: 8px; border-bottom: 1px solid #3a2a10; }
+  section h3 { font-size: 1rem; color: #c09050; margin: 20px 0 10px; }
+
+  /* Formula cards */
+  .formula-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .formula-card {
+    background: #1a1825; border: 1px solid #2a2840; border-radius: 8px;
+    padding: 16px; transition: border-color 0.2s;
+  }
+  .formula-card:hover { border-color: #6040a0; }
+  .formula-card .name { font-size: 0.8rem; color: #8070c0; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .formula-card .formula {
+    font-family: 'Courier New', monospace; font-size: 1rem; color: #f0e080;
+    background: #12101e; padding: 8px 12px; border-radius: 4px; margin: 8px 0;
+  }
+  .formula-card .desc { font-size: 0.82rem; color: #908880; line-height: 1.5; }
+  .formula-card .deps { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .dep-tag {
+    font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .dep-tag:hover { opacity: 0.7; }
+  .dep-score { background: #2a1a40; color: #c090ff; border: 1px solid #4a2a70; }
+  .dep-level { background: #1a2a10; color: #80d060; border: 1px solid #2a4a10; }
+  .dep-class { background: #2a1a10; color: #e08040; border: 1px solid #4a2a10; }
+  .dep-feat { background: #1a2a2a; color: #60c0c0; border: 1px solid #1a4040; }
+  .dep-item { background: #2a2a10; color: #c0c040; border: 1px solid #4a4a10; }
+
+  /* Dependency graph */
+  .dep-graph { position: relative; width: 100%; overflow-x: auto; }
+  svg.graph { display: block; margin: 0 auto; }
+
+  /* Ability scores section */
+  .scores-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .score-box {
+    background: #1e1a2e; border: 1px solid #3a3060; border-radius: 8px;
+    padding: 14px 8px; text-align: center; cursor: pointer; transition: all 0.2s;
+  }
+  .score-box:hover { border-color: #7060d0; transform: translateY(-2px); }
+  .score-box .abbr { font-size: 1.1rem; font-weight: bold; color: #a090e0; }
+  .score-box .full { font-size: 0.68rem; color: #6060a0; margin: 2px 0 8px; }
+  .score-box .mod { font-size: 1.3rem; color: #f0e080; font-family: 'Courier New', monospace; }
+  .score-box .affects { font-size: 0.68rem; color: #706880; margin-top: 6px; line-height: 1.4; }
+
+  /* Proficiency section */
+  .prof-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .prof-table th { background: #1a1030; color: #8070c0; padding: 8px 12px; text-align: left; border-bottom: 2px solid #3a2860; }
+  .prof-table td { padding: 8px 12px; border-bottom: 1px solid #1e1c2e; }
+  .prof-table tr:hover td { background: #1a1828; }
+  .prof-table .pb { color: #80d060; font-family: 'Courier New', monospace; font-weight: bold; }
+  .prof-table .xp { color: #c09050; }
+
+  /* Complexity section */
+  .complexity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .complexity-card {
+    background: #1a1518; border: 1px solid #2a2020; border-radius: 8px; padding: 16px;
+  }
+  .complexity-card .level-badge {
+    display: inline-block; font-size: 0.7rem; padding: 2px 10px; border-radius: 10px;
+    margin-bottom: 8px; font-weight: bold;
+  }
+  .easy { background: #1a3a10; color: #60d040; border: 1px solid #2a5a10; }
+  .medium { background: #3a2a00; color: #e0a020; border: 1px solid #5a4a00; }
+  .hard { background: #3a1010; color: #e04040; border: 1px solid #6a1010; }
+  .complexity-card h4 { color: #d0b090; margin-bottom: 6px; }
+  .complexity-card p { font-size: 0.82rem; color: #906870; line-height: 1.5; }
+  .complexity-card .example { font-size: 0.78rem; color: #705868; margin-top: 6px; font-style: italic; }
+
+  /* Decision section */
+  .decision-matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .pro-con {
+    background: #13131f; border-radius: 8px; padding: 20px;
+  }
+  .pro-con.pros { border: 1px solid #1a4010; }
+  .pro-con.cons { border: 1px solid #401010; }
+  .pro-con h4 { margin-bottom: 12px; }
+  .pros h4 { color: #60d040; }
+  .cons h4 { color: #e04040; }
+  .pro-con ul { list-style: none; }
+  .pro-con li { padding: 6px 0; font-size: 0.85rem; color: #908880; border-bottom: 1px solid #1e1c24; }
+  .pro-con li::before { margin-right: 8px; }
+  .pros li::before { content: '✓'; color: #40b020; }
+  .cons li::before { content: '✗'; color: #c03020; }
+
+  /* Architecture section */
+  .arch-layers { display: flex; flex-direction: column; gap: 4px; max-width: 700px; }
+  .arch-layer {
+    border-radius: 6px; padding: 14px 20px; position: relative;
+    cursor: pointer; transition: filter 0.2s;
+  }
+  .arch-layer:hover { filter: brightness(1.2); }
+  .arch-layer .layer-name { font-weight: bold; font-size: 0.9rem; }
+  .arch-layer .layer-items { font-size: 0.78rem; opacity: 0.75; margin-top: 4px; }
+  .layer-1 { background: #2a1a40; border: 1px solid #4a3060; }
+  .layer-2 { background: #1a2a40; border: 1px solid #2a4060; margin: 0 20px; }
+  .layer-3 { background: #1a3020; border: 1px solid #2a5030; margin: 0 40px; }
+  .layer-4 { background: #3a2a10; border: 1px solid #5a4020; margin: 0 60px; }
+  .arch-arrow { text-align: center; color: #4a4060; font-size: 1.2rem; }
+
+  /* SVG Dependency Map */
+  .svg-container { background: #13131f; border: 1px solid #2a2840; border-radius: 10px; padding: 20px; overflow: auto; }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed; background: #1e1a2e; border: 1px solid #4a3080; border-radius: 6px;
+    padding: 10px 14px; font-size: 0.82rem; color: #c0b0e0; pointer-events: none;
+    opacity: 0; transition: opacity 0.15s; z-index: 100; max-width: 260px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #0f0f1a; }
+  ::-webkit-scrollbar-thumb { background: #3a2a50; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>⚔ D&D 2024 — Механика и зависимости</h1>
+    <span>Интерактивный справочник по формулам, зависимостям и автоматизации чарника</span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar">
+    <h3>Разделы</h3>
+    <a href="#formulas" class="active">Базовые формулы</a>
+    <a href="#scores">Характеристики</a>
+    <a href="#proficiency">Бонус мастерства</a>
+    <a href="#depmap">Карта зависимостей</a>
+    <a href="#complexity">Сложность автоматизации</a>
+    <a href="#decision">Стоит ли реализовывать?</a>
+    <a href="#architecture">Архитектура конструктора</a>
+    <a href="#problems">Решаемые проблемы</a>
+  </nav>
+
+  <main>
+
+    <!-- FORMULAS -->
+    <section id="formulas">
+      <h2>Базовые формулы D&D 2024</h2>
+      <div class="formula-grid">
+
+        <div class="formula-card">
+          <div class="name">Модификатор характеристики</div>
+          <div class="formula">floor((Score − 10) / 2)</div>
+          <div class="desc">Основа всего. Значение 10–11 даёт ±0, каждые 2 единицы = ±1 к модификатору.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">Ability Score</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Бонус мастерства (PB)</div>
+          <div class="formula">2 + floor((Level − 1) / 4)</div>
+          <div class="desc">Уровни 1–4: +2 | 5–8: +3 | 9–12: +4 | 13–16: +5 | 17–20: +6. Влияет на ВСЁ.</div>
+          <div class="deps">
+            <span class="dep-tag dep-level">Level</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Бросок атаки</div>
+          <div class="formula">d20 + Mod + PB (если владение)</div>
+          <div class="desc">Для дальнобойных обычно DEX, ближний бой STR. Finesse — выбор игрока. Магические атаки: Spell Mod.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">STR / DEX / Spell</span>
+            <span class="dep-tag dep-level">PB</span>
+            <span class="dep-tag dep-feat">Fighting Style</span>
+            <span class="dep-tag dep-item">Weapon</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Спасбросок</div>
+          <div class="formula">d20 + Mod + PB (если владение)</div>
+          <div class="desc">Каждый класс владеет 2 спасбросками. Некоторые черты добавляют бонус к конкретным типам.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">Any Ability</span>
+            <span class="dep-tag dep-level">PB</span>
+            <span class="dep-tag dep-class">Class Saves</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Проверка навыка</div>
+          <div class="formula">d20 + Mod + PB × multiplier</div>
+          <div class="desc">Без владения: только Mod. Владение: +PB. Экспертиза: +PB×2. Jack of All Trades (Бард): +½ PB без владения.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">Ability Mod</span>
+            <span class="dep-tag dep-level">PB</span>
+            <span class="dep-tag dep-class">Proficiencies</span>
+            <span class="dep-tag dep-feat">Expertise</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">DC заклинания</div>
+          <div class="formula">8 + PB + Spell Ability Mod</div>
+          <div class="desc">Spell Ability зависит от класса: WIS (Клерик, Друид), INT (Волшебник), CHA (Бард, Чародей, Колдун).</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">WIS / INT / CHA</span>
+            <span class="dep-tag dep-level">PB</span>
+            <span class="dep-tag dep-class">Class</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Класс доспеха (AC)</div>
+          <div class="formula">Base + DEX (ограничен доспехом)</div>
+          <div class="desc">Без доспеха: 10 + DEX. Лёгкий: AC + полный DEX. Средний: AC + min(DEX, 2). Тяжёлый: фиксированный AC.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">DEX</span>
+            <span class="dep-tag dep-item">Armor</span>
+            <span class="dep-tag dep-feat">Unarmored Defense</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Хиты (HP)</div>
+          <div class="formula">MaxHD + CON_mod × Level</div>
+          <div class="desc">1 уровень: макс кубик + CON mod. Каждый след. уровень: avg(HD)+1 или бросок + CON mod.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">CON</span>
+            <span class="dep-tag dep-level">Level</span>
+            <span class="dep-tag dep-class">Hit Die</span>
+            <span class="dep-tag dep-feat">Tough (feat)</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Инициатива</div>
+          <div class="formula">d20 + DEX mod (+ бонусы)</div>
+          <div class="desc">2024: Alert feat = +5. Bard 2024: можно использовать CHA вместо DEX. Рейнджер: +PB к инициативе.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">DEX (или CHA)</span>
+            <span class="dep-tag dep-feat">Alert, War Caster</span>
+            <span class="dep-tag dep-class">Class features</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Пассивное восприятие</div>
+          <div class="formula">10 + Perception check bonus</div>
+          <div class="desc">= 10 + WIS mod + PB (если владение) + PB (если экспертиза). Используется без броска.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">WIS</span>
+            <span class="dep-tag dep-level">PB</span>
+            <span class="dep-tag dep-feat">Expertise</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Урон оружия</div>
+          <div class="formula">Weapon Die + Mod + бонусы</div>
+          <div class="desc">Finesse: выбор STR/DEX. Two-Weapon Fighting: бонусная атака без добавления мода (кроме fighting style). GWM: +10 при -5.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">STR / DEX</span>
+            <span class="dep-tag dep-item">Weapon</span>
+            <span class="dep-tag dep-feat">GWM, Sharpshooter</span>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="name">Грузоподъёмность</div>
+          <div class="formula">STR × 15 фунтов</div>
+          <div class="desc">Encumbered: STR × 5. Heavily Encumbered: STR × 10. Variant Encumbrance добавляет штрафы к скорости и атаке.</div>
+          <div class="deps">
+            <span class="dep-tag dep-score">STR</span>
+            <span class="dep-tag dep-feat">Powerful Build</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ABILITY SCORES -->
+    <section id="scores">
+      <h2>Характеристики и их влияние</h2>
+      <div class="scores-grid">
+        <div class="score-box">
+          <div class="abbr">STR</div>
+          <div class="full">Сила</div>
+          <div class="mod">+mod</div>
+          <div class="affects">Атака/урон ближнего боя · Спасбросок · Athletics · Грузоподъёмность · Grapple/Shove</div>
+        </div>
+        <div class="score-box">
+          <div class="abbr">DEX</div>
+          <div class="full">Ловкость</div>
+          <div class="mod">+mod</div>
+          <div class="affects">AC (без тяжёлого доспеха) · Инициатива · Ranged атаки · Finesse · Acrobatics · Stealth · Sleight of Hand</div>
+        </div>
+        <div class="score-box">
+          <div class="abbr">CON</div>
+          <div class="full">Телосложение</div>
+          <div class="mod">+mod</div>
+          <div class="affects">HP за каждый уровень · Концентрация (DC = 10 или ½ урона) · Endurance</div>
+        </div>
+        <div class="score-box">
+          <div class="abbr">INT</div>
+          <div class="full">Интеллект</div>
+          <div class="mod">+mod</div>
+          <div class="affects">Заклинания Волшебника · Arcana, History, Investigation, Nature, Religion · Spell Attack & DC</div>
+        </div>
+        <div class="score-box">
+          <div class="abbr">WIS</div>
+          <div class="full">Мудрость</div>
+          <div class="mod">+mod</div>
+          <div class="affects">Заклинания Клерика/Друида · Perception, Insight, Medicine, Survival, Animal Handling · Passive Perception</div>
+        </div>
+        <div class="score-box">
+          <div class="abbr">CHA</div>
+          <div class="full">Харизма</div>
+          <div class="mod">+mod</div>
+          <div class="affects">Заклинания Барда/Чародея/Колдуна · Deception, Intimidation, Persuasion, Performance · Bard Initiative (2024)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFICIENCY -->
+    <section id="proficiency">
+      <h2>Бонус мастерства — центральная ось системы</h2>
+      <table class="prof-table">
+        <thead>
+          <tr>
+            <th>Уровни</th>
+            <th>PB</th>
+            <th>Влияет на</th>
+            <th>Примечание</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1–4</td><td class="pb">+2</td><td>Все владения, заклинания, навыки</td><td class="xp">Начальный уровень</td></tr>
+          <tr><td>5–8</td><td class="pb">+3</td><td>Резкий скачок силы заклинателей</td><td class="xp">Переломный момент</td></tr>
+          <tr><td>9–12</td><td class="pb">+4</td><td>Экспертиза достигает +8 к навыку</td><td class="xp">Средняя игра</td></tr>
+          <tr><td>13–16</td><td class="pb">+5</td><td>DC заклинаний ≥ 17 при хорошем атрибуте</td><td class="xp">Высокоуровневая игра</td></tr>
+          <tr><td>17–20</td><td class="pb">+6</td><td>Максимальные значения, Epic Boons</td><td class="xp">Эндгейм</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px; font-size:0.82rem; color:#706860;">
+        ⚠ Экспертиза (×2 PB) означает: на 17+ уровне навык может достигать <strong style="color:#e0a020">+6+6+5 = +17</strong> (PB×2 + атрибут). Jack of All Trades добавляет ½ PB к навыкам без владения.
+      </p>
+    </section>
+
+    <!-- DEPENDENCY MAP (SVG) -->
+    <section id="depmap">
+      <h2>Карта зависимостей</h2>
+
+      <!-- Legend -->
+      <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:16px; font-size:0.8rem;">
+        <span style="color:#808080;">Наведи на узел — подсветит все связи</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:28px;height:2px;background:#9070d0;"></span> Характеристика → значение</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:28px;height:2px;background:#40b060;"></span> Уровень → PB</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:28px;height:2px;background:#30a0c0;"></span> PB → значение</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:28px;height:2px;background:#a06030;border-top:2px dashed #a06030;background:transparent;"></span> Класс/Черты</span>
+      </div>
+
+      <div id="depmap-wrap" style="position:relative; background:#11111e; border:1px solid #252538; border-radius:10px; overflow:hidden;">
+        <!-- SVG canvas for arrows (behind nodes) -->
+        <svg id="dep-svg" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible;">
+          <defs>
+            <marker id="ah-purple" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#9070d0"/></marker>
+            <marker id="ah-green"  markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#40b060"/></marker>
+            <marker id="ah-blue"   markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#30a0c0"/></marker>
+            <marker id="ah-brown"  markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#a06030"/></marker>
+            <marker id="ah-purple-hi" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#c090ff"/></marker>
+            <marker id="ah-green-hi"  markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#60e090"/></marker>
+            <marker id="ah-blue-hi"   markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#60d0ff"/></marker>
+            <marker id="ah-brown-hi"  markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#e09050"/></marker>
+          </defs>
+        </svg>
+
+        <!-- Node grid -->
+        <div id="dep-nodes" style="display:grid; grid-template-columns:140px 130px 150px 1fr; gap:0; padding:24px 20px; min-height:560px;">
+
+          <!-- COL 1: Ability Scores -->
+          <div style="display:flex;flex-direction:column;gap:10px;padding-right:10px;justify-content:center;">
+            <div class="dn" data-id="str" data-col="0" style="--nc:#c090ff;--bc:#4a2a70;">
+              <b>STR</b><span>Сила</span>
+            </div>
+            <div class="dn" data-id="dex" data-col="0" style="--nc:#c090ff;--bc:#4a2a70;">
+              <b>DEX</b><span>Ловкость</span>
+            </div>
+            <div class="dn" data-id="con" data-col="0" style="--nc:#c090ff;--bc:#4a2a70;">
+              <b>CON</b><span>Телосложение</span>
+            </div>
+            <div class="dn" data-id="int" data-col="0" style="--nc:#c090ff;--bc:#4a2a70;">
+              <b>INT</b><span>Интеллект</span>
+            </div>
+            <div class="dn" data-id="wis" data-col="0" style="--nc:#c090ff;--bc:#4a2a70;">
+              <b>WIS</b><span>Мудрость</span>
+            </div>
+            <div class="dn" data-id="cha" data-col="0" style="--nc:#c090ff;--bc:#4a2a70;">
+              <b>CHA</b><span>Харизма</span>
+            </div>
+          </div>
+
+          <!-- COL 2: Level / Class / PB -->
+          <div style="display:flex;flex-direction:column;gap:10px;padding:0 8px;justify-content:center;">
+            <div class="dn" data-id="level" data-col="1" style="--nc:#60c0ff;--bc:#1a3a50;">
+              <b>Уровень</b><span>1 – 20</span>
+            </div>
+            <div class="dn dn-accent" data-id="pb" data-col="1" style="--nc:#60e090;--bc:#1a4a28;">
+              <b>PB</b><span>+2 … +6</span>
+              <small>Proficiency Bonus</small>
+            </div>
+            <div class="dn" data-id="class" data-col="1" style="--nc:#f0a050;--bc:#3a2010;">
+              <b>Класс</b><span>Fighter / Wizard…</span>
+            </div>
+            <div class="dn" data-id="feats" data-col="1" style="--nc:#50c0c0;--bc:#103030;">
+              <b>Черты / Стиль</b><span>Feats, Fighting Style</span>
+            </div>
+            <div class="dn" data-id="equip" data-col="1" style="--nc:#c0c050;--bc:#2a2a10;">
+              <b>Снаряжение</b><span>Броня, Оружие</span>
+            </div>
+          </div>
+
+          <!-- COL 3: Modifiers (computed) -->
+          <div style="display:flex;flex-direction:column;gap:10px;padding:0 8px;justify-content:center;">
+            <div style="font-size:0.7rem;color:#504860;text-transform:uppercase;letter-spacing:1px;text-align:center;margin-bottom:2px;">Модификаторы</div>
+            <div class="dn dn-mod" data-id="mod-str" data-col="2" style="--nc:#d0a0ff;--bc:#3a1a50;">
+              <b>STR mod</b><span>floor((STR−10)/2)</span>
+            </div>
+            <div class="dn dn-mod" data-id="mod-dex" data-col="2" style="--nc:#d0a0ff;--bc:#3a1a50;">
+              <b>DEX mod</b><span>floor((DEX−10)/2)</span>
+            </div>
+            <div class="dn dn-mod" data-id="mod-con" data-col="2" style="--nc:#d0a0ff;--bc:#3a1a50;">
+              <b>CON mod</b><span>floor((CON−10)/2)</span>
+            </div>
+            <div class="dn dn-mod" data-id="mod-spell" data-col="2" style="--nc:#d0a0ff;--bc:#3a1a50;">
+              <b>Spell mod</b><span>INT / WIS / CHA</span>
+            </div>
+          </div>
+
+          <!-- COL 4: Derived values -->
+          <div style="display:flex;flex-direction:column;gap:8px;padding-left:12px;justify-content:center;">
+            <div style="font-size:0.7rem;color:#405040;text-transform:uppercase;letter-spacing:1px;text-align:center;margin-bottom:2px;">Производные значения</div>
+
+            <div class="dn dn-out" data-id="attack" data-col="3" style="--nc:#e08858;--bc:#3a1a0a;">
+              <b>Бросок атаки</b>
+              <code>d20 + Mod + PB</code>
+            </div>
+            <div class="dn dn-out" data-id="save" data-col="3" style="--nc:#e08858;--bc:#3a1a0a;">
+              <b>Спасбросок</b>
+              <code>d20 + Mod + PB</code>
+            </div>
+            <div class="dn dn-out" data-id="skill" data-col="3" style="--nc:#e08858;--bc:#3a1a0a;">
+              <b>Навык</b>
+              <code>d20 + Mod + PB × 0/1/2</code>
+            </div>
+            <div class="dn dn-out" data-id="spelldc" data-col="3" style="--nc:#c070e0;--bc:#2a1030;">
+              <b>Spell Save DC</b>
+              <code>8 + PB + Spell mod</code>
+            </div>
+            <div class="dn dn-out" data-id="spellatk" data-col="3" style="--nc:#c070e0;--bc:#2a1030;">
+              <b>Spell Attack</b>
+              <code>d20 + PB + Spell mod</code>
+            </div>
+            <div class="dn dn-out" data-id="ac" data-col="3" style="--nc:#80c880;--bc:#1a3018;">
+              <b>Класс доспеха</b>
+              <code>Base + DEX (с ограничением)</code>
+            </div>
+            <div class="dn dn-out" data-id="hp" data-col="3" style="--nc:#e06060;--bc:#3a1010;">
+              <b>Хиты (HP)</b>
+              <code>HitDie + CON mod × Level</code>
+            </div>
+            <div class="dn dn-out" data-id="init" data-col="3" style="--nc:#c0b040;--bc:#2a2408;">
+              <b>Инициатива</b>
+              <code>d20 + DEX mod</code>
+            </div>
+            <div class="dn dn-out" data-id="passperc" data-col="3" style="--nc:#60a8d0;--bc:#102030;">
+              <b>Passive Perception</b>
+              <code>10 + WIS + PB × n</code>
+            </div>
+            <div class="dn dn-out" data-id="carry" data-col="3" style="--nc:#a8a840;--bc:#202008;">
+              <b>Грузоподъёмность</b>
+              <code>STR × 15 фунтов</code>
+            </div>
+          </div>
+
+        </div><!-- /dep-nodes -->
+      </div><!-- /depmap-wrap -->
+
+      <style>
+        .dn {
+          background: color-mix(in srgb, var(--bc) 80%, #0f0f1a);
+          border: 1px solid color-mix(in srgb, var(--bc) 150%, #333);
+          border-radius: 7px;
+          padding: 8px 12px;
+          cursor: pointer;
+          transition: border-color 0.15s, box-shadow 0.15s, opacity 0.2s;
+          position: relative;
+        }
+        .dn b { display:block; font-size:0.85rem; color: var(--nc); font-weight:600; }
+        .dn span { display:block; font-size:0.72rem; color: color-mix(in srgb, var(--nc) 60%, #888); margin-top:1px; }
+        .dn small { display:block; font-size:0.65rem; color: color-mix(in srgb, var(--nc) 40%, #666); }
+        .dn code { display:block; font-size:0.72rem; color: color-mix(in srgb, var(--nc) 55%, #999); font-family:'Courier New',monospace; margin-top:2px; }
+        .dn-accent { border-width: 2px; }
+        .dn-mod { padding: 6px 10px; }
+        .dn-out { padding: 7px 12px; }
+        .dn:hover { border-color: var(--nc); box-shadow: 0 0 12px color-mix(in srgb, var(--nc) 30%, transparent); }
+        .dn.dimmed { opacity: 0.18; }
+        .dn.lit { border-color: var(--nc); box-shadow: 0 0 14px color-mix(in srgb, var(--nc) 40%, transparent); }
+        /* dep path */
+        .dep-path { transition: opacity 0.2s; }
+        .dep-path.dimmed { opacity: 0.04; }
+        .dep-path.lit { opacity: 1 !important; stroke-width: 2.2; }
+      </style>
+    </section>
+
+    <!-- COMPLEXITY -->
+    <section id="complexity">
+      <h2>Сложность автоматизации — классификация механик</h2>
+      <div class="complexity-grid">
+
+        <div class="complexity-card">
+          <span class="level-badge easy">ПРОСТАЯ</span>
+          <h4>Числовые атрибуты</h4>
+          <p>Характеристики, модификаторы, PB — чистые формулы. Реализуются как вычисляемые поля с реактивностью.</p>
+          <div class="example">Пример: CON mod = floor((CON - 10) / 2)</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge easy">ПРОСТАЯ</span>
+          <h4>Владения навыками / спасбросками</h4>
+          <p>Булевый флаг + умножитель (0/1/2 для Jack/None/Prof/Expertise). Прямое применение к формуле.</p>
+          <div class="example">Пример: skill_total = mod + PB * proficiency_mult</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge medium">СРЕДНЯЯ</span>
+          <h4>Черты с условными бонусами</h4>
+          <p>Great Weapon Master, Sharpshooter — дают выбор -5/+10 к броску/урону. Нужны переключатели состояния на момент броска.</p>
+          <div class="example">Пример: attack += gwm_active ? -5 : 0; damage += gwm_active ? 10 : 0</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge medium">СРЕДНЯЯ</span>
+          <h4>Unarmored Defense</h4>
+          <p>Монах: AC = 10 + DEX + WIS. Варвар: AC = 10 + DEX + CON. Должно автоматически выключаться при надевании брони.</p>
+          <div class="example">Нужна приоритизация источников AC</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge medium">СРЕДНЯЯ</span>
+          <h4>Fighting Style</h4>
+          <p>Защита, дуэлянт (+2 к урону с одноручным), Great Weapon Fighting (реролл 1/2 урона), Archery (+2 к дальним атакам) — разные эффекты.</p>
+          <div class="example">Пример: Dueling: +2 if one_handed and no_offhand</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge medium">СРЕДНЯЯ</span>
+          <h4>Sneak Attack (Плут)</h4>
+          <p>Доступен если: advantage ИЛИ союзник рядом с целью. Урон = floor(Rogue_Level / 2 + 0.5) d6. Только раз в ход.</p>
+          <div class="example">Нужно отслеживать тип атаки + контекст боя</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge hard">СЛОЖНАЯ</span>
+          <h4>Мультикласс</h4>
+          <p>Пул слотов заклинаний считается по отдельной таблице. Фичи класса не всегда переносятся. HP считается по первому уровню первого класса.</p>
+          <div class="example">Требует merge-логики для spell slots + feature tracking</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge hard">СЛОЖНАЯ</span>
+          <h4>Концентрация + условия</h4>
+          <p>При получении урона: DC = max(10, урон/2). При провале — потеря концентрации на все заклинания. Условия (отравлен, испуган) модифицируют броски.</p>
+          <div class="example">Нужна система состояний + триггеры событий</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge hard">СЛОЖНАЯ</span>
+          <h4>Черты с альтернативными источниками</h4>
+          <p>War Caster: можно бросать заклинания как атаку возможности. Inspiring Leader: temp HP = CHA + Level. Нужен расчёт в момент использования.</p>
+          <div class="example">Контекстно-зависимые вычисления</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge hard">СЛОЖНАЯ</span>
+          <h4>Ресурсы и восстановление</h4>
+          <p>Rage (Варвар) — восстанавливается на LR. Ki (Монах) — LR. Bardic Inspiration — SR/LR в зависимости от уровня. Разные пулы, разные условия восстановления.</p>
+          <div class="example">Event-driven resource management с rest-hooks</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge hard">СЛОЖНАЯ</span>
+          <h4>Advantage / Disadvantage стекинг</h4>
+          <p>По правилам 2024 множественный advantage всё равно = один. Но Sources нужно отслеживать независимо (Prone, Help action, Faerie Fire и т.д.).</p>
+          <div class="example">Логика: any_adv AND no_dis = advantage</div>
+        </div>
+
+        <div class="complexity-card">
+          <span class="level-badge hard">СЛОЖНАЯ</span>
+          <h4>Подклассы с кастомными формулами</h4>
+          <p>Bladesinger (Волшебник): AC += INT mod. Totem Warrior (Варвар): resistance нескольким типам урона. Нужен плагинный механизм.</p>
+          <div class="example">Требует расширяемой архитектуры модификаторов</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- DECISION -->
+    <section id="decision">
+      <h2>Стоит ли игра свеч? — Анализ трудозатрат</h2>
+      <div class="decision-matrix">
+        <div class="pro-con pros">
+          <h4>За реализацию сложных черт</h4>
+          <ul>
+            <li>GWM и Sharpshooter — одни из самых популярных фитов в игре (почти в каждом персонаже)</li>
+            <li>Unarmored Defense нужен Монаху и Варвару — базовые классы</li>
+            <li>Sneak Attack — ключевой механизм Плута, без него чарник бесполезен</li>
+            <li>Один раз сделал — работает для всех персонажей навсегда</li>
+            <li>Конкуренты (DnDBeyond) уже это реализовали — игроки ожидают</li>
+          </ul>
+        </div>
+        <div class="pro-con cons">
+          <h4>Против / подводные камни</h4>
+          <ul>
+            <li>Нишевые черты вроде Telepathic или Fey Touched используются редко</li>
+            <li>Условная логика нарушается при необычных сочетаниях (мультикласс + подкласс)</li>
+            <li>Правила меняются — 2024 PHB уже изменил часть черт vs 2014</li>
+            <li>Тестирование экспоненциально растёт с числом взаимодействий</li>
+            <li>Игроки хотят хоумрулы — любая жёсткая автоматизация мешает</li>
+          </ul>
+        </div>
+      </div>
+      <div style="margin-top:16px; background:#1a1a10; border:1px solid #3a3010; border-radius:8px; padding:16px;">
+        <h3 style="color:#c0a030; margin-bottom:8px;">Рекомендация: Tier-подход</h3>
+        <p style="font-size:0.85rem; color:#908070; line-height:1.6;">
+          <strong style="color:#e0b040">Tier 1 (обязательно):</strong> Все формулы атрибутов, PB, HP, AC, спасброски, навыки — без этого чарник не работает.<br>
+          <strong style="color:#e0b040">Tier 2 (высокий приоритет):</strong> Топ-10 черт (Alert, GWM, Sharpshooter, Lucky, War Caster, Sentinel и др.), Fighting Styles, Sneak Attack.<br>
+          <strong style="color:#e0b040">Tier 3 (по запросу):</strong> Нишевые черты с текстовым описанием + поле для ручного бонуса. Игрок сам добавит +2.<br>
+          <strong style="color:#e0b040">Хоумрул-поля:</strong> Всегда предусматривать поле "Custom bonus" для каждой проверки.
+        </p>
+      </div>
+    </section>
+
+    <!-- ARCHITECTURE -->
+    <section id="architecture">
+      <h2>Архитектура конструктора — моё видение</h2>
+      <div class="arch-layers">
+        <div class="arch-layer layer-1">
+          <div class="layer-name">Слой 1: Хранилище (Source of Truth)</div>
+          <div class="layer-items">Ability Scores, Level, Class, Race/Species, Background, Equipment list, Feat list, Proficiency choices</div>
+        </div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-layer layer-2">
+          <div class="layer-name">Слой 2: Реактивные вычисления</div>
+          <div class="layer-items">Computed fields: модификаторы, PB, AC, HP max, Spell DC. Пересчитываются автоматически при изменении Слоя 1</div>
+        </div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-layer layer-3">
+          <div class="layer-name">Слой 3: Стек модификаторов</div>
+          <div class="layer-items">Каждый бонус = {source, value, type, condition}. Финальное значение = base + sum(stackable) + max(non-stackable per type). Черты и заклинания регистрируют бонусы здесь</div>
+        </div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-layer layer-4">
+          <div class="layer-name">Слой 4: UI + Export</div>
+          <div class="layer-items">Отображение · PDF-экспорт · Бросок кубиков · Трекер ресурсов (HP, slots, ki) · История бросков</div>
+        </div>
+      </div>
+
+      <h3>Ключевые идеи реализации</h3>
+      <div class="complexity-grid" style="margin-top:12px;">
+        <div class="complexity-card">
+          <span class="level-badge easy">ПАТТЕРН</span>
+          <h4>Модификатор-стек (Modifier Stack)</h4>
+          <p>Каждое значение — не число, а список {source, value, type, active}. Итог: базовое + все активные бонусы. Черты просто добавляют запись в стек, не ломая формулу.</p>
+        </div>
+        <div class="complexity-card">
+          <span class="level-badge easy">ПАТТЕРН</span>
+          <h4>Plugin/Registry черт</h4>
+          <p>Каждая черта = объект {id, apply(character), remove(character)}. При выборе черты — вызываем apply(), при снятии — remove(). Не нужно жёстко кодировать каждую черту в основную логику.</p>
+        </div>
+        <div class="complexity-card">
+          <span class="level-badge medium">ПАТТЕРН</span>
+          <h4>Fallback для нераспознанных черт</h4>
+          <p>Если черта не в реестре — показываем текстовое описание + поля "бонус к атаке / урону / AC / другое". Игрок вводит число вручную. Не ломаем флоу ради редкой черты.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROBLEMS SOLVED -->
+    <section id="problems">
+      <h2>Какие проблемы решает хороший конструктор чарника</h2>
+      <div class="formula-grid">
+        <div class="formula-card">
+          <div class="name">Проблема #1</div>
+          <div class="formula">Ошибки подсчёта</div>
+          <div class="desc">Игроки регулярно забывают добавить PB к атаке или неправильно считают AC при экипировке нового доспеха. Автоматизация исключает эти ошибки.</div>
+        </div>
+        <div class="formula-card">
+          <div class="name">Проблема #2</div>
+          <div class="formula">Создание персонажа</div>
+          <div class="desc">Новички тратят 2–3 часа на создание первого персонажа. Конструктор с подсказками сокращает это до 20 минут и исключает пропущенные решения.</div>
+        </div>
+        <div class="formula-card">
+          <div class="name">Проблема #3</div>
+          <div class="formula">Прокачка уровней</div>
+          <div class="desc">При Level Up нужно помнить: новые хиты, новые спелл-слоты, новые фичи класса, проверить PB. Конструктор ведёт через весь процесс.</div>
+        </div>
+        <div class="formula-card">
+          <div class="name">Проблема #4</div>
+          <div class="formula">Трекинг ресурсов</div>
+          <div class="desc">Spell slots, Ki, Rage, Bardic Inspiration, Channel Divinity — в бою нет времени считать. Кнопка "Short Rest" восстанавливает правильные ресурсы автоматически.</div>
+        </div>
+        <div class="formula-card">
+          <div class="name">Проблема #5</div>
+          <div class="formula">Взаимодействие черт</div>
+          <div class="desc">Игрок не всегда понимает, что Polearm Master + Sentinel = полный контроль подходов. Конструктор может подсвечивать синергии.</div>
+        </div>
+        <div class="formula-card">
+          <div class="name">Проблема #6</div>
+          <div class="formula">Передача листа ДМу</div>
+          <div class="desc">Цифровой чарник с PDF-экспортом, ссылкой или QR-кодом заменяет потёртые бумажные листы и читаемы в любых условиях.</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+  // ── Dependency Map ──────────────────────────────────────────────
+  // Edge list: [from, to, type]
+  // types: 'score' (purple) | 'level' (green) | 'pb' (blue) | 'class' (brown dashed)
+  const EDGES = [
+    // Scores → Modifiers
+    ['str',   'mod-str',   'score'],
+    ['dex',   'mod-dex',   'score'],
+    ['con',   'mod-con',   'score'],
+    ['int',   'mod-spell', 'score'],
+    ['wis',   'mod-spell', 'score'],
+    ['cha',   'mod-spell', 'score'],
+    // Level → PB
+    ['level', 'pb',        'level'],
+    // Modifiers → derived
+    ['mod-str',   'attack',   'score'],
+    ['mod-str',   'save',     'score'],
+    ['mod-str',   'skill',    'score'],
+    ['mod-str',   'carry',    'score'],
+    ['mod-dex',   'attack',   'score'],
+    ['mod-dex',   'save',     'score'],
+    ['mod-dex',   'skill',    'score'],
+    ['mod-dex',   'ac',       'score'],
+    ['mod-dex',   'init',     'score'],
+    ['mod-con',   'hp',       'score'],
+    ['mod-con',   'save',     'score'],
+    ['mod-spell', 'spelldc',  'score'],
+    ['mod-spell', 'spellatk', 'score'],
+    ['mod-spell', 'skill',    'score'],
+    ['wis',       'passperc', 'score'],
+    // PB → derived
+    ['pb', 'attack',   'pb'],
+    ['pb', 'save',     'pb'],
+    ['pb', 'skill',    'pb'],
+    ['pb', 'spelldc',  'pb'],
+    ['pb', 'spellatk', 'pb'],
+    ['pb', 'passperc', 'pb'],
+    // Level → HP (via hit die)
+    ['level', 'hp',    'level'],
+    // Class / Feats / Equip → derived
+    ['class',  'attack',   'class'],
+    ['class',  'hp',       'class'],
+    ['class',  'spelldc',  'class'],
+    ['class',  'spellatk', 'class'],
+    ['feats',  'attack',   'class'],
+    ['feats',  'ac',       'class'],
+    ['feats',  'init',     'class'],
+    ['equip',  'attack',   'class'],
+    ['equip',  'ac',       'class'],
+  ];
+
+  const COLORS = {
+    score: { dim: '#5a3880', hi: '#b07eff', marker: 'ah-purple', markerHi: 'ah-purple-hi' },
+    level: { dim: '#2a6a3a', hi: '#50d878', marker: 'ah-green',  markerHi: 'ah-green-hi'  },
+    pb:    { dim: '#1a5870', hi: '#40c8f0', marker: 'ah-blue',   markerHi: 'ah-blue-hi'   },
+    class: { dim: '#6a3810', hi: '#e09050', marker: 'ah-brown',  markerHi: 'ah-brown-hi'  },
+  };
+
+  function midPoint(el, side, container) {
+    const r = el.getBoundingClientRect();
+    const cr = container.getBoundingClientRect();
+    const y = r.top - cr.top + r.height / 2;
+    if (side === 'right') return { x: r.right - cr.left, y };
+    return { x: r.left - cr.left, y };
+  }
+
+  function drawEdges() {
+    const wrap = document.getElementById('depmap-wrap');
+    const svg  = document.getElementById('dep-svg');
+    svg.querySelectorAll('.dep-path').forEach(p => p.remove());
+
+    const nodeEls = {};
+    document.querySelectorAll('.dn').forEach(el => {
+      nodeEls[el.dataset.id] = el;
+    });
+
+    EDGES.forEach(([from, to, type]) => {
+      const a = nodeEls[from], b = nodeEls[to];
+      if (!a || !b) return;
+      const c = COLORS[type];
+      const p1 = midPoint(a, 'right', wrap);
+      const p2 = midPoint(b, 'left',  wrap);
+      const cx1 = p1.x + (p2.x - p1.x) * 0.5;
+      const cx2 = p2.x - (p2.x - p1.x) * 0.5;
+      const d = `M${p1.x},${p1.y} C${cx1},${p1.y} ${cx2},${p2.y} ${p2.x},${p2.y}`;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', c.dim);
+      path.setAttribute('stroke-width', type === 'class' ? '1.2' : '1.5');
+      if (type === 'class') path.setAttribute('stroke-dasharray', '5,3');
+      path.setAttribute('marker-end', `url(#${c.marker})`);
+      path.setAttribute('opacity', '0.55');
+      path.classList.add('dep-path');
+      path.dataset.from = from;
+      path.dataset.to   = to;
+      path.dataset.type = type;
+      svg.appendChild(path);
+    });
+  }
+
+  function highlight(nodeId) {
+    const allNodes = document.querySelectorAll('.dn');
+    const allPaths = document.querySelectorAll('.dep-path');
+    const c = COLORS;
+
+    // find connected node ids
+    const connected = new Set([nodeId]);
+    EDGES.forEach(([f, t]) => {
+      if (f === nodeId) connected.add(t);
+      if (t === nodeId) connected.add(f);
+    });
+
+    allNodes.forEach(el => {
+      el.classList.toggle('dimmed', !connected.has(el.dataset.id));
+      el.classList.toggle('lit', connected.has(el.dataset.id));
+    });
+
+    allPaths.forEach(path => {
+      const active = path.dataset.from === nodeId || path.dataset.to === nodeId;
+      path.classList.toggle('dimmed', !active);
+      path.classList.toggle('lit', active);
+      if (active) {
+        const col = COLORS[path.dataset.type];
+        path.setAttribute('stroke', col.hi);
+        path.setAttribute('marker-end', `url(#${col.markerHi})`);
+        path.setAttribute('opacity', '1');
+      } else {
+        const col = COLORS[path.dataset.type];
+        path.setAttribute('stroke', col.dim);
+        path.setAttribute('marker-end', `url(#${col.marker})`);
+        path.setAttribute('opacity', '0.1');
+      }
+    });
+  }
+
+  function resetHighlight() {
+    document.querySelectorAll('.dn').forEach(el => {
+      el.classList.remove('dimmed', 'lit');
+    });
+    document.querySelectorAll('.dep-path').forEach(path => {
+      const col = COLORS[path.dataset.type];
+      path.classList.remove('dimmed', 'lit');
+      path.setAttribute('stroke', col.dim);
+      path.setAttribute('marker-end', `url(#${col.marker})`);
+      path.setAttribute('opacity', '0.55');
+      path.setAttribute('stroke-width', path.dataset.type === 'class' ? '1.2' : '1.5');
+    });
+  }
+
+  // Attach events after layout
+  function initDepMap() {
+    drawEdges();
+    document.querySelectorAll('.dn').forEach(el => {
+      el.addEventListener('mouseenter', () => highlight(el.dataset.id));
+      el.addEventListener('mouseleave', resetHighlight);
+    });
+  }
+
+  // Re-draw on resize
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(drawEdges, 80);
+  });
+
+  // Run after fonts/layout settle
+  requestAnimationFrame(() => setTimeout(initDepMap, 120));
+
+  // Smooth scroll for sidebar
+  document.querySelectorAll('.sidebar a').forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+      link.classList.add('active');
+      const target = document.querySelector(link.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  // Highlight active section on scroll
+  const sections = document.querySelectorAll('section[id]');
+  const mainEl = document.querySelector('main');
+  mainEl.addEventListener('scroll', () => {
+    let current = '';
+    sections.forEach(section => {
+      if (section.offsetTop - mainEl.scrollTop < 120) current = section.id;
+    });
+    document.querySelectorAll('.sidebar a').forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  });
+
+  // Interactive score boxes
+  const scoreData = {
+    'STR': 'Влияет на: атака ближнего боя, урон, спасбросок Силы, Athletics, грузоподъёмность (×15 фунтов), Grapple, Shove.',
+    'DEX': 'Влияет на: AC (без тяжёлого доспеха), инициатива, дальние атаки, Finesse, спасбросок DEX, Acrobatics, Stealth, Sleight of Hand.',
+    'CON': 'Влияет на: HP за каждый уровень, спасбросок против концентрации (DC = max(10, урон/2)), Endurance.',
+    'INT': 'Влияет на: заклинания Волшебника (Spell DC, Spell Attack), Arcana, History, Investigation, Nature, Religion.',
+    'WIS': 'Влияет на: заклинания Клерика/Друида, Passive Perception, Insight, Medicine, Perception, Survival, Animal Handling.',
+    'CHA': 'Влияет на: заклинания Барда/Чародея/Колдуна, Deception, Intimidation, Persuasion, Performance. В 2024 Бард может использовать CHA для инициативы.'
+  };
+
+  const tooltip = document.getElementById('tooltip');
+  document.querySelectorAll('.score-box').forEach(box => {
+    const abbr = box.querySelector('.abbr').textContent;
+    box.addEventListener('mouseenter', e => {
+      tooltip.textContent = scoreData[abbr] || '';
+      tooltip.style.opacity = '1';
+    });
+    box.addEventListener('mousemove', e => {
+      tooltip.style.left = (e.clientX + 14) + 'px';
+      tooltip.style.top = (e.clientY - 10) + 'px';
+    });
+    box.addEventListener('mouseleave', () => { tooltip.style.opacity = '0'; });
+  });
+</script>
+</body>
+</html>
